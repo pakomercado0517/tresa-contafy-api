@@ -1,12 +1,12 @@
 // Cargar variables de entorno según el entorno
-if (process.env.NODE_ENV === "test") {
-  require("dotenv").config({ path: ".env.test", override: true });
+if (process.env.NODE_ENV === 'test') {
+  require('dotenv').config({ path: '.env.test', override: true });
 } else {
-  require("dotenv").config();
+  require('dotenv').config();
 }
 
 if (!process.env.DATABASE_URL) {
-  throw new Error("DATABASE_URL no está definida en las variables de entorno");
+  throw new Error('DATABASE_URL no está definida en las variables de entorno');
 }
 
 // Railway requiere SSL incluso en desarrollo, así que lo habilitamos siempre
@@ -33,24 +33,26 @@ const poolConfig = {
 module.exports = {
   development: {
     url: process.env.DATABASE_URL,
-    dialect: "postgres",
+    dialect: 'postgres',
     logging: false,
     dialectOptions,
     pool: poolConfig,
+    dialectOptions: {
+      ssl: false,
+    },
   },
   test: {
     url: process.env.DATABASE_URL,
-    dialect: "postgres",
+    dialect: 'postgres',
     logging: false,
     dialectOptions,
     pool: poolConfig,
   },
   production: {
     url: process.env.DATABASE_URL,
-    dialect: "postgres",
+    dialect: 'postgres',
     logging: false,
     dialectOptions,
     pool: poolConfig,
   },
 };
-
