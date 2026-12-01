@@ -124,6 +124,103 @@ describe("Expenses API", () => {
     });
   });
 
+  describe("GET /api/expenses/diot", () => {
+    it("suma el subtotal del mes por RFC y excluye complementos de pago", async () => {
+      const mes = 3;
+      const año = 2025;
+
+      await AccruedExpense.create({
+        profile_id: profileId,
+        tipo_origen: "XML",
+        tipo: "PUE",
+        fecha: new Date("2025-03-02"),
+        mes,
+        año,
+        total: 116,
+        subtotal: 100,
+        iva: 16,
+        iva_amount: 16,
+        rfc_emisor: "AAA010101AA1",
+        nombre_emisor: "Alfa SA",
+      });
+      await AccruedExpense.create({
+        profile_id: profileId,
+        tipo_origen: "MANUAL",
+        fecha: new Date("2025-03-10"),
+        mes,
+        año,
+        total: 58,
+        subtotal: 50,
+        iva: 16,
+        iva_amount: 8,
+        rfc_emisor: "AAA010101AA1",
+        nombre_emisor: "Alfa SA",
+      });
+      await AccruedExpense.create({
+        profile_id: profileId,
+        tipo_origen: "XML",
+        tipo: "PUE",
+        fecha: new Date("2025-03-15"),
+        mes,
+        año,
+        total: 232,
+        subtotal: 200,
+        iva: 16,
+        iva_amount: 32,
+        rfc_emisor: "BBB010101BB1",
+        nombre_emisor: "Beta SA",
+      });
+      await AccruedExpense.create({
+        profile_id: profileId,
+        tipo_origen: "XML",
+        tipo: "COMPLEMENTO_PAGO",
+        fecha: new Date("2025-03-20"),
+        mes,
+        año,
+        total: 999,
+        subtotal: 999,
+        iva: 0,
+        iva_amount: 0,
+        rfc_emisor: "CCC010101CC1",
+        nombre_emisor: "Complemento SA",
+      });
+      await AccruedExpense.create({
+        profile_id: profileId,
+        tipo_origen: "MANUAL",
+        fecha: new Date("2025-03-21"),
+        mes,
+        año,
+        total: 92.8,
+        subtotal: 80,
+        iva: 16,
+        iva_amount: 12.8,
+      });
+
+      const response = await request(app)
+        .get(`/api/expenses/diot?profileId=${profileId}&mes=${mes}&año=${año}`)
+        .set("Authorization", `Bearer ${accessToken}`);
+
+      expectSuccess(response, 200);
+      expect(response.body.periodo).toEqual({ mes, año });
+      expect(response.body.total_sin_iva).toBe(350);
+      expect(response.body.sin_rfc).toEqual({ num_facturas: 1, total_sin_iva: 80 });
+      expect(response.body.data).toEqual([
+        {
+          rfc_emisor: "BBB010101BB1",
+          nombre_emisor: "Beta SA",
+          num_facturas: 1,
+          total_sin_iva: 200,
+        },
+        {
+          rfc_emisor: "AAA010101AA1",
+          nombre_emisor: "Alfa SA",
+          num_facturas: 2,
+          total_sin_iva: 150,
+        },
+      ]);
+    });
+  });
+
   describe("GET /api/expenses/:id", () => {
     let expenseId: string;
 

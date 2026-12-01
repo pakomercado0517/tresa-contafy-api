@@ -87,6 +87,10 @@ export function publicIndexKey(profileId: string): string {
   return `${PREFIX}:idx:public:${profileId}`;
 }
 
+export function expensesDiotKey(profileId: string, año: number, mes: number): string {
+  return `${PREFIX}:expenses:diot:${profileId}:${año}:${mes}`;
+}
+
 export function metricsMonthKey(
   profileId: string,
   año: number,

@@ -146,6 +146,13 @@ export type {
   ExpenseDeleteResponse,
 } from './expense.types.js';
 export type {
+  DiotQueryParams,
+  DiotSupplierRow,
+  DiotSinRfc,
+  DiotReport,
+  DiotAggregateRow,
+} from './expense-diot.types.js';
+export type {
   CurrentUserDto,
   GetCurrentUserResponse,
   AuthCookieName,
