@@ -3,6 +3,7 @@ import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { body, param, query } from 'express-validator';
 import {
   getExpenses,
+  getExpenseDiot,
   getExpenseById,
   createExpense,
   updateExpense,
@@ -71,8 +72,23 @@ const metricsValidation = [
     .withMessage('El año debe ser un número entero válido (ej.2026)'),
 ];
 
+const diotValidation = [
+  query('profileId').isUUID().withMessage('profileId debe ser un UUID válido'),
+  query('mes')
+    .notEmpty()
+    .withMessage('mes es requerido')
+    .isInt({ min: 1, max: 12 })
+    .withMessage('El mes debe ser un número entero entre 1 y 12'),
+  query('año')
+    .notEmpty()
+    .withMessage('año es requerido')
+    .isInt({ min: 2000, max: 2100 })
+    .withMessage('El año debe ser un número entero válido (ej. 2026)'),
+];
+
 /** @deprecated Use GET /api/metrics — mantiene formato legacy con headers Deprecation */
 router.get('/metrics', metricsValidation, validateRequest, getMetrics);
+router.get('/diot', diotValidation, validateRequest, getExpenseDiot);
 router.get('/', getExpenses);
 router.post('/', createExpenseValidation, validateRequest, validateExpenseLimit, createExpense);
 router.post('/upload', xmlUploadLimiter, validateExpenseLimit, uploadExpense);

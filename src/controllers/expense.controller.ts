@@ -2,6 +2,7 @@ import { type NextFunction, type Response } from 'express';
 import type { AuthRequest } from '../middlewares/auth.middleware.js';
 import { uploadInvoice } from './invoice.controller.js';
 import { listExpenses, parseExpenseListQuery } from '../services/expense-list.service.js';
+import { getExpenseDiotService } from '../services/expense-diot.service.js';
 import { getLegacyDashboardMetricsService } from '../services/legacy-dashboard-metrics.service.js';
 import type { GetMetricsFilters } from '../types/invoice-crud.types.js';
 import { AppError } from '../utils/AppError.js';
@@ -29,6 +30,30 @@ export async function getExpenses(
     const params = parseExpenseListQuery(req.query as Record<string, unknown>);
     const result = await listExpenses(userId, params);
     res.json(result);
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Agrega los gastos del mes por RFC emisor para la declaración DIOT.
+ * El importe es el subtotal, sin IVA. Excluye complementos de pago.
+ */
+export async function getExpenseDiot(
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const userId = req.userId;
+    if (!userId) throw new AppError('Usuario no autenticado', 401);
+
+    const profileId = String(req.query.profileId);
+    const mes = Number(req.query.mes);
+    const año = Number(req.query.año);
+
+    const result = await getExpenseDiotService(userId, { profileId, mes, año });
+    res.status(200).json(result);
   } catch (error) {
     next(error);
   }

@@ -271,6 +271,10 @@ AccruedExpense.init(
       { fields: ["mes", "año"] },
       { fields: ["tipo_origen"] },
       { fields: ["is_paid"] },
+      {
+        name: "accrued_expenses_diot_profile_period_rfc",
+        fields: ["profile_id", "año", "mes", "rfc_emisor"],
+      },
     ],
   }
 );
