@@ -176,6 +176,7 @@ async function saveExpense(
     regimen_fiscal_receptor: cfdi.regimenFiscalReceptor || null,
     pagos: cfdi.pagos || [],
     complemento_pago: cfdi.complementoPago || null,
+    diot_desglose: cfdi.diotDesglose ?? null,
     validacion,
   });
 

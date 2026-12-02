@@ -100,6 +100,48 @@ const COMPLEMENTO_PAGO_MULTI_FACTURA = `<?xml version="1.0" encoding="UTF-8"?>
   </cfdi:Complemento>
 </cfdi:Comprobante>`;
 
+const CFDI_DESGLOSE_DIOT = `<?xml version="1.0" encoding="UTF-8"?>
+<cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" Version="4.0" Fecha="2026-03-12T10:00:00" SubTotal="1100.00" Moneda="MXN" Total="1254.00" TipoDeComprobante="I" MetodoPago="PUE" LugarExpedicion="22000">
+  <cfdi:Emisor Rfc="TME031112BC0" Nombre="Proveedor Nacional SA de CV" RegimenFiscal="601"/>
+  <cfdi:Receptor Rfc="BBB020202BBB" Nombre="Receptor SA" RegimenFiscal="601" UsoCFDI="G03"/>
+  <cfdi:Conceptos>
+    <cfdi:Concepto ClaveProdServ="84111506" Cantidad="1" ClaveUnidad="E48" Descripcion="Gravado 16" ObjetoImp="02" ValorUnitario="1000.00" Importe="1000.00">
+      <cfdi:Impuestos>
+        <cfdi:Traslados>
+          <cfdi:Traslado Base="1000.00" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="160.00"/>
+        </cfdi:Traslados>
+      </cfdi:Impuestos>
+    </cfdi:Concepto>
+    <cfdi:Concepto ClaveProdServ="84111506" Cantidad="1" ClaveUnidad="E48" Descripcion="Frontera 8" ObjetoImp="02" ValorUnitario="50.00" Importe="50.00">
+      <cfdi:Impuestos>
+        <cfdi:Traslados>
+          <cfdi:Traslado Base="50.00" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.080000" Importe="4.00"/>
+        </cfdi:Traslados>
+      </cfdi:Impuestos>
+    </cfdi:Concepto>
+    <cfdi:Concepto ClaveProdServ="84111506" Cantidad="1" ClaveUnidad="E48" Descripcion="Exento" ObjetoImp="02" ValorUnitario="20.00" Importe="20.00">
+      <cfdi:Impuestos>
+        <cfdi:Traslados>
+          <cfdi:Traslado Base="20.00" Impuesto="002" TipoFactor="Exento"/>
+        </cfdi:Traslados>
+      </cfdi:Impuestos>
+    </cfdi:Concepto>
+    <cfdi:Concepto ClaveProdServ="84111506" Cantidad="1" ClaveUnidad="E48" Descripcion="No objeto" ObjetoImp="01" ValorUnitario="30.00" Importe="30.00"/>
+  </cfdi:Conceptos>
+  <cfdi:Impuestos TotalImpuestosRetenidos="10.00" TotalImpuestosTrasladados="164.00">
+    <cfdi:Retenciones>
+      <cfdi:Retencion Impuesto="002" Importe="10.00"/>
+    </cfdi:Retenciones>
+    <cfdi:Traslados>
+      <cfdi:Traslado Base="1000.00" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="160.00"/>
+      <cfdi:Traslado Base="50.00" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.080000" Importe="4.00"/>
+    </cfdi:Traslados>
+  </cfdi:Impuestos>
+  <cfdi:Complemento>
+    <tfd:TimbreFiscalDigital xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" Version="1.1" UUID="22222222-2222-2222-2222-222222222222" FechaTimbrado="2026-03-12T10:05:00" RfcProvCertif="AAA010101AAA" SelloCFD="xxx" NoCertificadoSAT="12345678" SelloSAT="yyy"/>
+  </cfdi:Complemento>
+</cfdi:Comprobante>`;
+
 describe("Parsers", () => {
   describe("parseXML", () => {
     it("debe parsear un buffer XML a Document", () => {
@@ -178,6 +220,29 @@ describe("Parsers", () => {
       expect(facturasRelacionadas[0]?.impPagado).toBe(600);
       expect(facturasRelacionadas[1]?.impPagado).toBe(400);
     });
+
+    it("guarda el ImpPagado real y los traslados DR sin reemplazar el subtotal de flujo de caja", () => {
+      const doc = parseXML(Buffer.from(COMPLEMENTO_PAGO_CON_BASEDR, "utf-8"));
+      const factura = extractComplementoPago(doc).pagos[0]?.facturasRelacionadas[0];
+      expect(factura?.impPagado).toBeCloseTo(362068.974138, 6);
+      expect(factura?.impuestosDr.impPagado).toBeCloseTo(420000.01, 2);
+      expect(factura?.impuestosDr.traslados[0]).toMatchObject({
+        baseDR: 362068.974138,
+        impuesto: "002",
+        tipoFactor: "Tasa",
+        tasa: "0.160000",
+      });
+      expect(factura?.impuestosDr.traslados[0]?.importeDR).toBeCloseTo(57931.035862, 6);
+    });
+
+    it("deja los traslados vacíos y conserva el ImpPagado cuando no hay ImpuestosDR", () => {
+      const doc = parseXML(Buffer.from(COMPLEMENTO_PAGO_CON_BASEP, "utf-8"));
+      const factura = extractComplementoPago(doc).pagos[0]?.facturasRelacionadas[0];
+      expect(factura?.impPagado).toBe(500);
+      expect(factura?.impuestosDr.impPagado).toBe(580);
+      expect(factura?.impuestosDr.traslados).toEqual([]);
+      expect(factura?.impuestosDr.objetoImp).toBe("02");
+    });
   });
 
   describe("parseInvoice", () => {
@@ -215,6 +280,52 @@ describe("Parsers", () => {
       expect(result.payment_date).toBeNull();
       expect(result.tipo_origen).toBe("XML");
       expect(result.uuid).toBe("11111111-2222-3333-4444-555555555555");
+    });
+
+    it("desglosa dos tasas, exento y no objeto sin cambiar el IVA total", () => {
+      const result = parseExpense(Buffer.from(CFDI_DESGLOSE_DIOT, "utf-8"));
+      expect(result.iva_amount).toBeCloseTo(164, 2);
+      expect(result.diotDesglose).toMatchObject({
+        tipoComprobante: "I",
+        metodoPago: "PUE",
+        moneda: "MXN",
+        tipoCambio: null,
+        retencionIva: 10,
+      });
+      expect(result.diotDesglose?.lineas).toEqual([
+        {
+          base: 1000,
+          impuesto: "002",
+          tipoFactor: "Tasa",
+          tasa: "0.160000",
+          importe: 160,
+          objetoImp: "02",
+        },
+        {
+          base: 50,
+          impuesto: "002",
+          tipoFactor: "Tasa",
+          tasa: "0.080000",
+          importe: 4,
+          objetoImp: "02",
+        },
+        {
+          base: 20,
+          impuesto: "002",
+          tipoFactor: "Exento",
+          tasa: null,
+          importe: 0,
+          objetoImp: "02",
+        },
+        {
+          base: 30,
+          impuesto: null,
+          tipoFactor: null,
+          tasa: null,
+          importe: 0,
+          objetoImp: "01",
+        },
+      ]);
     });
   });
 

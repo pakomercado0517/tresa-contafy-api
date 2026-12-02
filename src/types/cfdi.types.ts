@@ -26,6 +26,7 @@ export interface CFDI {
   pagos?: Pago[]; // Pagos parciales (solo PPD)
   complementoPago?: ComplementoPago; // Datos de complemento (solo COMPLEMENTO_PAGO)
   version?: string; // Versión del CFDI (3.3 o 4.0)
+  diotDesglose?: DiotDesglose;
 }
 
 export interface Pago {
@@ -57,7 +58,49 @@ export interface FacturaRelacionada {
   metodoPagoDR: string;
   numParcialidad: number;
   impSaldoAnt: number;
+  /** Subtotal para flujo de caja. Puede ser BaseDR y no el ImpPagado del SAT. */
   impPagado: number;
   impSaldoInsoluto: number;
+  /** ImpPagado real y desglose de ImpuestosDR. No sustituye a impPagado. */
+  impuestosDr: ImpuestosDrPayload;
+}
+
+/** Línea de IVA o de acto no objeto, lista para clasificar en la DIOT. */
+export interface DiotLineaImpuesto {
+  base: number;
+  /** 002 = IVA. Null cuando el concepto no desglosa impuesto. */
+  impuesto: string | null;
+  tipoFactor: string | null;
+  /** Tasa con 6 decimales, por ejemplo 0.160000. Null en exento o no objeto. */
+  tasa: string | null;
+  importe: number;
+  objetoImp: string | null;
+}
+
+export interface DiotDesglose {
+  tipoComprobante: string;
+  metodoPago: "PUE" | "PPD" | null;
+  moneda: string;
+  tipoCambio: number | null;
+  retencionIva: number;
+  lineas: DiotLineaImpuesto[];
+}
+
+export interface DiotTrasladoDr {
+  baseDR: number;
+  impuesto: string;
+  tipoFactor: string;
+  tasa: string | null;
+  importeDR: number;
+}
+
+/** Se persiste en cada documento relacionado. Null en la columna significa histórico sin nodo. */
+export interface ImpuestosDrPayload {
+  impPagado: number;
+  moneda: string;
+  tipoCambio: number | null;
+  objetoImp: string | null;
+  traslados: DiotTrasladoDr[];
+  retencionIva: number;
 }
 

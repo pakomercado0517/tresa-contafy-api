@@ -2,7 +2,7 @@ import { DataTypes, Model } from "sequelize";
 import sequelize from "../config.js";
 import Profile from "./Profile.model.js";
 
-import type { ComplementoPago } from "../../types/cfdi.types.js";
+import type { ComplementoPago, DiotDesglose } from "../../types/cfdi.types.js";
 import type { PagoParcial } from "../../types/payment.types.js";
 import type { EstadoValidacionGasto } from "../../types/validation.types.js";
 
@@ -36,6 +36,7 @@ interface AccruedExpenseAttributes {
   regimen_fiscal_receptor: string | null;
   pagos: PagoParcial[];
   complemento_pago: ComplementoPago | null;
+  diot_desglose: DiotDesglose | null;
   validacion: EstadoValidacionGasto;
   created_at: Date;
   updated_at: Date;
@@ -59,6 +60,7 @@ interface AccruedExpenseCreationAttributes
       | "categoria"
       | "pagos"
       | "complemento_pago"
+      | "diot_desglose"
       | "validacion"
       | "iva_amount"
       | "retencion_iva_amount"
@@ -81,6 +83,7 @@ interface AccruedExpenseCreationAttributes
         | "categoria"
         | "pagos"
         | "complemento_pago"
+        | "diot_desglose"
         | "validacion"
         | "iva_amount"
         | "retencion_iva_amount"
@@ -120,6 +123,7 @@ class AccruedExpense
   declare regimen_fiscal_receptor: string | null;
   declare pagos: PagoParcial[];
   declare complemento_pago: ComplementoPago | null;
+  declare diot_desglose: DiotDesglose | null;
   declare validacion: EstadoValidacionGasto;
   declare created_at: Date;
   declare updated_at: Date;
@@ -239,6 +243,10 @@ AccruedExpense.init(
       allowNull: false,
     },
     complemento_pago: {
+      type: DataTypes.JSONB,
+      allowNull: true,
+    },
+    diot_desglose: {
       type: DataTypes.JSONB,
       allowNull: true,
     },

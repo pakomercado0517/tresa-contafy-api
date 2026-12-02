@@ -1,4 +1,4 @@
-import type { ComplementoPago } from "./cfdi.types.js";
+import type { ComplementoPago, ImpuestosDrPayload } from "./cfdi.types.js";
 
 export type PagoOrigen = "COMPLEMENTO" | "MANUAL";
 
@@ -59,12 +59,19 @@ export interface PaymentComplementItemAttributes {
   imp_saldo_ant: number;
   imp_pagado: number;
   imp_saldo_insoluto: number;
+  /** Null en complementos cargados antes del desglose DIOT. */
+  impuestos_dr: ImpuestosDrPayload | null;
   created_at: Date;
   updated_at: Date;
 }
 
 export interface PaymentComplementItemCreationAttributes
-  extends Omit<PaymentComplementItemAttributes, "id" | "created_at" | "updated_at"> {}
+  extends Omit<
+    PaymentComplementItemAttributes,
+    "id" | "created_at" | "updated_at" | "impuestos_dr"
+  > {
+  impuestos_dr?: ImpuestosDrPayload | null;
+}
 
 export interface PaymentComplementProfileSummary {
   id: string;

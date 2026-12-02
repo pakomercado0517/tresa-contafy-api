@@ -91,6 +91,10 @@ export function expensesDiotKey(profileId: string, año: number, mes: number): s
   return `${PREFIX}:expenses:diot:${profileId}:${año}:${mes}`;
 }
 
+export function expensesDiotBatchKey(profileId: string, año: number, mes: number): string {
+  return `${PREFIX}:expenses:diot:batch:${profileId}:${año}:${mes}`;
+}
+
 export function metricsMonthKey(
   profileId: string,
   año: number,
