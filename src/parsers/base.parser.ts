@@ -3,7 +3,11 @@ import type {
   CFDI,
   ComplementoPago,
   ComplementoPagoItem,
+  DiotDesglose,
+  DiotLineaImpuesto,
+  DiotTrasladoDr,
   FacturaRelacionada,
+  ImpuestosDrPayload,
   TipoCFDI,
 } from "../types/cfdi.types.js";
 
@@ -43,6 +47,261 @@ function getNumberAttr(obj: Record<string, unknown>, key: string, fallback: numb
 function getStringAttr(obj: Record<string, unknown>, key: string): string {
   const value = obj[key];
   return typeof value === "string" ? value : "";
+}
+
+function readAttr(obj: Record<string, unknown>, key: string): string {
+  const value = obj[key];
+  if (typeof value === "string") return value.trim();
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return "";
+}
+
+function hasAttr(obj: Record<string, unknown>, key: string): boolean {
+  const value = obj[key];
+  return value !== undefined && value !== null && value !== "";
+}
+
+function asNodeArray(value: unknown): Record<string, unknown>[] {
+  if (Array.isArray(value)) {
+    return value.filter((item): item is Record<string, unknown> => !!item && typeof item === "object");
+  }
+  if (value && typeof value === "object") return [value as Record<string, unknown>];
+  return [];
+}
+
+function childNode(parent: Record<string, unknown>, ...keys: string[]): unknown {
+  for (const key of keys) {
+    if (parent[key] !== undefined) return parent[key];
+  }
+  return undefined;
+}
+
+/** fast-xml-parser convierte "002" en 2 y "01" en 1. */
+function padSatCode(raw: string, width: number): string {
+  if (!raw) return "";
+  if (/^\d+$/.test(raw) && raw.length < width) return raw.padStart(width, "0");
+  return raw;
+}
+
+function formatTasa(value: unknown): string | null {
+  if (value === undefined || value === null || value === "") return null;
+  const parsed = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(parsed)) return null;
+  return parsed.toFixed(6);
+}
+
+function extractTrasladosIva(
+  parent: Record<string, unknown>,
+  trasladoKeys: { container: string[]; list: string[]; item: string[] },
+  objetoImp: string | null,
+  names: { base: string; impuesto: string; tipoFactor: string; tasa: string; importe: string }
+): DiotLineaImpuesto[] {
+  const impuestos = childNode(parent, ...trasladoKeys.container);
+  if (!impuestos || typeof impuestos !== "object" || Array.isArray(impuestos)) return [];
+  const trasladosNode = childNode(impuestos as Record<string, unknown>, ...trasladoKeys.list);
+  if (!trasladosNode || typeof trasladosNode !== "object" || Array.isArray(trasladosNode)) return [];
+  const items = asNodeArray(childNode(trasladosNode as Record<string, unknown>, ...trasladoKeys.item));
+  const lineas: DiotLineaImpuesto[] = [];
+  for (const traslado of items) {
+    const impuesto = padSatCode(readAttr(traslado, names.impuesto), 3);
+    if (impuesto !== "002") continue;
+    const tipoFactor = readAttr(traslado, names.tipoFactor) || null;
+    lineas.push({
+      base: getNumberAttr(traslado, names.base, 0),
+      impuesto,
+      tipoFactor,
+      tasa: formatTasa(traslado[names.tasa]),
+      importe: getNumberAttr(traslado, names.importe, 0),
+      objetoImp,
+    });
+  }
+  return lineas;
+}
+
+function extractConceptoLineas(comprobante: Record<string, unknown>): DiotLineaImpuesto[] {
+  const conceptosNode = childNode(comprobante, "cfdi:Conceptos", "Conceptos");
+  if (!conceptosNode || typeof conceptosNode !== "object" || Array.isArray(conceptosNode)) return [];
+  const conceptos = asNodeArray(
+    childNode(conceptosNode as Record<string, unknown>, "cfdi:Concepto", "Concepto")
+  );
+  const lineas: DiotLineaImpuesto[] = [];
+  for (const concepto of conceptos) {
+    const objetoImp = padSatCode(readAttr(concepto, "@_ObjetoImp"), 2) || null;
+    const traslados = extractTrasladosIva(
+      concepto,
+      {
+        container: ["cfdi:Impuestos", "Impuestos"],
+        list: ["cfdi:Traslados", "Traslados"],
+        item: ["cfdi:Traslado", "Traslado"],
+      },
+      objetoImp,
+      {
+        base: "@_Base",
+        impuesto: "@_Impuesto",
+        tipoFactor: "@_TipoFactor",
+        tasa: "@_TasaOCuota",
+        importe: "@_Importe",
+      }
+    );
+    if (traslados.length > 0) {
+      lineas.push(...traslados);
+      continue;
+    }
+    if (objetoImp === "01" || objetoImp === "03") {
+      lineas.push({
+        base: getNumberAttr(concepto, "@_Importe", 0),
+        impuesto: null,
+        tipoFactor: null,
+        tasa: null,
+        importe: 0,
+        objetoImp,
+      });
+    }
+  }
+  return lineas;
+}
+
+/**
+ * Desglose DIOT del comprobante. No altera subtotal, IVA total ni retenciones existentes.
+ */
+export function extractDiotDesglose(xml: Document): DiotDesglose {
+  const comprobante = getComprobante(xml);
+  if (!comprobante) {
+    return {
+      tipoComprobante: "",
+      metodoPago: null,
+      moneda: "MXN",
+      tipoCambio: null,
+      retencionIva: 0,
+      lineas: [],
+    };
+  }
+
+  const metodoRaw =
+    readAttr(comprobante, "@_MetodoPago") || readAttr(comprobante, "@_MetodoDePago");
+  const metodoPago = metodoRaw === "PUE" || metodoRaw === "PPD" ? metodoRaw : null;
+  const moneda = readAttr(comprobante, "@_Moneda") || "MXN";
+  let lineas = extractConceptoLineas(comprobante);
+  if (lineas.length === 0) {
+    const impuestos = childNode(comprobante, "cfdi:Impuestos", "Impuestos");
+    if (impuestos && typeof impuestos === "object" && !Array.isArray(impuestos)) {
+      lineas = extractTrasladosIva(
+        { Impuestos: impuestos },
+        {
+          container: ["Impuestos"],
+          list: ["cfdi:Traslados", "Traslados"],
+          item: ["cfdi:Traslado", "Traslado"],
+        },
+        null,
+        {
+          base: "@_Base",
+          impuesto: "@_Impuesto",
+          tipoFactor: "@_TipoFactor",
+          tasa: "@_TasaOCuota",
+          importe: "@_Importe",
+        }
+      );
+    }
+  }
+
+  return {
+    tipoComprobante: readAttr(comprobante, "@_TipoDeComprobante"),
+    metodoPago,
+    moneda,
+    tipoCambio: hasAttr(comprobante, "@_TipoCambio")
+      ? getNumberAttr(comprobante, "@_TipoCambio", 0)
+      : null,
+    retencionIva: extractRetenciones(xml).iva,
+    lineas,
+  };
+}
+
+function extractRetencionDrIva(impuestosDr: Record<string, unknown>): number {
+  const retenciones = childNode(impuestosDr, "pago20:RetencionesDR", "pago10:RetencionesDR");
+  if (!retenciones || typeof retenciones !== "object" || Array.isArray(retenciones)) return 0;
+  const items = asNodeArray(
+    childNode(
+      retenciones as Record<string, unknown>,
+      "pago20:RetencionDR",
+      "pago10:RetencionDR"
+    )
+  );
+  let total = 0;
+  for (const retencion of items) {
+    const impuesto = padSatCode(readAttr(retencion, "@_ImpuestoDR"), 3);
+    if (impuesto === "002") total += getNumberAttr(retencion, "@_ImporteDR", 0);
+  }
+  return total;
+}
+
+/**
+ * ImpPagado del SAT y el nodo ImpuestosDR, separados del subtotal que usa el flujo de caja.
+ */
+export function extractImpuestosDr(
+  pago: Record<string, unknown>,
+  docto: Record<string, unknown>
+): ImpuestosDrPayload {
+  const moneda = readAttr(pago, "@_MonedaP") || readAttr(pago, "@_Moneda") || "MXN";
+  const tipoCambioKey = hasAttr(pago, "@_TipoCambioP")
+    ? "@_TipoCambioP"
+    : hasAttr(pago, "@_TipoCambio")
+      ? "@_TipoCambio"
+      : null;
+  const traslados = extractTrasladosIva(
+    docto,
+    {
+      container: ["pago20:ImpuestosDR", "pago10:ImpuestosDR"],
+      list: ["pago20:TrasladosDR", "pago10:TrasladosDR"],
+      item: ["pago20:TrasladoDR", "pago10:TrasladoDR"],
+    },
+    null,
+    {
+      base: "@_BaseDR",
+      impuesto: "@_ImpuestoDR",
+      tipoFactor: "@_TipoFactorDR",
+      tasa: "@_TasaOCuotaDR",
+      importe: "@_ImporteDR",
+    }
+  );
+  const impuestosNode = childNode(docto, "pago20:ImpuestosDR", "pago10:ImpuestosDR");
+  const retencionIva =
+    impuestosNode && typeof impuestosNode === "object" && !Array.isArray(impuestosNode)
+      ? extractRetencionDrIva(impuestosNode as Record<string, unknown>)
+      : 0;
+  const trasladosDr: DiotTrasladoDr[] = traslados.map((linea) => ({
+    baseDR: linea.base,
+    impuesto: linea.impuesto ?? "002",
+    tipoFactor: linea.tipoFactor ?? "",
+    tasa: linea.tasa,
+    importeDR: linea.importe,
+  }));
+
+  return {
+    impPagado: getNumberAttr(docto, "@_ImpPagado", 0),
+    moneda,
+    tipoCambio: tipoCambioKey ? getNumberAttr(pago, tipoCambioKey, 0) : null,
+    objetoImp: padSatCode(readAttr(docto, "@_ObjetoImpDR"), 2) || null,
+    traslados: trasladosDr,
+    retencionIva,
+  };
+}
+
+function buildFacturaRelacionada(
+  pago: Record<string, unknown>,
+  docto: Record<string, unknown>,
+  doctosCount: number
+): FacturaRelacionada {
+  return {
+    uuid: getStringAttr(docto, "@_IdDocumento") || getStringAttr(docto, "@_UUID"),
+    monedaDR: getStringAttr(docto, "@_MonedaDR"),
+    tipoCambioDR: getNumberAttr(docto, "@_TipoCambioDR", 1),
+    metodoPagoDR: getStringAttr(docto, "@_MetodoDePagoDR"),
+    numParcialidad: getIntAttr(docto, "@_NumParcialidad", 1),
+    impSaldoAnt: getNumberAttr(docto, "@_ImpSaldoAnt", 0),
+    impPagado: resolveImpPagadoSubtotal(pago, docto, doctosCount),
+    impSaldoInsoluto: getNumberAttr(docto, "@_ImpSaldoInsoluto", 0),
+    impuestosDr: extractImpuestosDr(pago, docto),
+  };
 }
 
 // ─── Funciones comunes exportadas ───────────────────────────────────────────
@@ -474,23 +733,13 @@ export function extractComplementoPago(xml: Document): ComplementoPago {
     const doctosRelacionados = pago["pago20:DoctoRelacionado"] ?? pago["pago10:DoctoRelacionado"];
     const facturasRelacionadas: FacturaRelacionada[] = [];
 
-    if (doctosRelacionados) {
-      const doctosArray = Array.isArray(doctosRelacionados) ? doctosRelacionados : [doctosRelacionados];
-      for (const doctoNode of doctosArray) {
-        const docto = ensureObject(doctoNode, "DoctoRelacionado");
-        const impPagadoSubtotal = resolveImpPagadoSubtotal(pago, docto, doctosArray.length);
-        facturasRelacionadas.push({
-          uuid: getStringAttr(docto, "@_IdDocumento") || getStringAttr(docto, "@_UUID"),
-          monedaDR: getStringAttr(docto, "@_MonedaDR"),
-          tipoCambioDR: getNumberAttr(docto, "@_TipoCambioDR", 1),
-          metodoPagoDR: getStringAttr(docto, "@_MetodoDePagoDR"),
-          numParcialidad: getIntAttr(docto, "@_NumParcialidad", 1),
-          impSaldoAnt: getNumberAttr(docto, "@_ImpSaldoAnt", 0),
-          impPagado: impPagadoSubtotal,
-          impSaldoInsoluto: getNumberAttr(docto, "@_ImpSaldoInsoluto", 0),
-        });
+      if (doctosRelacionados) {
+        const doctosArray = Array.isArray(doctosRelacionados) ? doctosRelacionados : [doctosRelacionados];
+        for (const doctoNode of doctosArray) {
+          const docto = ensureObject(doctoNode, "DoctoRelacionado");
+          facturasRelacionadas.push(buildFacturaRelacionada(pago, docto, doctosArray.length));
+        }
       }
-    }
 
     return { fechaPago, formaPago, monedaPago, tipoCambio, monto, numOperacion, facturasRelacionadas };
   });
@@ -762,17 +1011,7 @@ export class BaseCFDIParser {
 
         for (const doctoNode of doctosArray) {
           const docto = this.ensureObject(doctoNode, "DoctoRelacionado");
-          const impPagadoSubtotal = resolveImpPagadoSubtotal(pago, docto, doctosArray.length);
-          facturasRelacionadas.push({
-            uuid: this.getStringAttr(docto, "@_IdDocumento") || this.getStringAttr(docto, "@_UUID"),
-            monedaDR: this.getStringAttr(docto, "@_MonedaDR"),
-            tipoCambioDR: this.getNumberAttr(docto, "@_TipoCambioDR", 1),
-            metodoPagoDR: this.getStringAttr(docto, "@_MetodoDePagoDR"),
-            numParcialidad: this.getIntAttr(docto, "@_NumParcialidad", 1),
-            impSaldoAnt: this.getNumberAttr(docto, "@_ImpSaldoAnt", 0),
-            impPagado: impPagadoSubtotal,
-            impSaldoInsoluto: this.getNumberAttr(docto, "@_ImpSaldoInsoluto", 0),
-          });
+          facturasRelacionadas.push(buildFacturaRelacionada(pago, docto, doctosArray.length));
         }
       }
 

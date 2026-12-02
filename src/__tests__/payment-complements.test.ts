@@ -29,6 +29,14 @@ describe('Payment complements multi-factura', () => {
       impSaldoAnt: 600,
       impPagado: 600,
       impSaldoInsoluto: 0,
+      impuestosDr: {
+        impPagado: 600,
+        moneda: 'MXN',
+        tipoCambio: null,
+        objetoImp: '02',
+        traslados: [],
+        retencionIva: 0,
+      },
     };
 
     const item = mapPagoToItem(pago, facturaRelacionada, 'profile-id', 'complement-id');

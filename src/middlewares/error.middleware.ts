@@ -5,6 +5,7 @@ interface ErrorResponseBody {
   status: 'error';
   error: string;
   message: string;
+  code?: string;
   stack?: string;
 }
 
@@ -29,6 +30,10 @@ export const errorHandler = (
     error: message,
     message,
   };
+
+  if (isAppError && err.code) {
+    body.code = err.code;
+  }
 
   if (process.env.NODE_ENV === 'development' && err instanceof Error && err.stack) {
     body.stack = err.stack;

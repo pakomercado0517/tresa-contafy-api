@@ -5,6 +5,10 @@ export type {
   ComplementoPago,
   ComplementoPagoItem,
   FacturaRelacionada,
+  DiotLineaImpuesto,
+  DiotDesglose,
+  DiotTrasladoDr,
+  ImpuestosDrPayload,
 } from './cfdi.types.js';
 export type { MatchResult, MatchingResult } from './matching.types.js';
 export type {
@@ -152,6 +156,22 @@ export type {
   DiotReport,
   DiotAggregateRow,
 } from './expense-diot.types.js';
+export type {
+  DiotTipoTercero,
+  DiotRegionAjuste,
+  DiotOrigenDocumento,
+  DiotAviso,
+  DiotAjuste,
+  DiotBatchExpenseSource,
+  DiotBatchComplementSource,
+  DiotBatchSource,
+  DiotBatchDocumento,
+  DiotBatchFila,
+  DiotExcluidoConteo,
+  DiotExcluidoSinRfc,
+  DiotBatchReport,
+  DiotBatchPeriodo,
+} from './expense-diot-batch.types.js';
 export type {
   CurrentUserDto,
   GetCurrentUserResponse,

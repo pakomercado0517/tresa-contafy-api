@@ -3,6 +3,7 @@ import sequelize from "../config.js";
 import Profile from "./Profile.model.js";
 import PaymentComplement from "./PaymentComplement.model.js";
 
+import type { ImpuestosDrPayload } from "../../types/cfdi.types.js";
 import type {
   PaymentComplementItemAttributes,
   PaymentComplementItemCreationAttributes,
@@ -29,6 +30,7 @@ class PaymentComplementItem
   declare imp_saldo_ant: number;
   declare imp_pagado: number;
   declare imp_saldo_insoluto: number;
+  declare impuestos_dr: ImpuestosDrPayload | null;
   declare created_at: Date;
   declare updated_at: Date;
 }
@@ -113,6 +115,10 @@ PaymentComplementItem.init(
     imp_saldo_insoluto: {
       type: DataTypes.DECIMAL(15, 2),
       allowNull: false,
+    },
+    impuestos_dr: {
+      type: DataTypes.JSONB,
+      allowNull: true,
     },
     created_at: {
       type: DataTypes.DATE,

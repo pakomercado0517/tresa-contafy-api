@@ -19,6 +19,7 @@ import {
   detectVersion,
   identifyType,
   extractComplementoPago,
+  extractDiotDesglose,
 } from "./base.parser.js";
 
 /**
@@ -76,6 +77,7 @@ export function parseInvoice(xmlBuffer: Buffer): InvoiceData {
     mes,
     año,
     version,
+    diotDesglose: extractDiotDesglose(xml),
   };
 
   if (tipo === "COMPLEMENTO_PAGO") {

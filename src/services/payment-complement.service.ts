@@ -621,6 +621,7 @@ export const mapPagoToItem = (
     imp_saldo_ant: factura.impSaldoAnt,
     imp_pagado: factura.impPagado,
     imp_saldo_insoluto: factura.impSaldoInsoluto,
+    impuestos_dr: factura.impuestosDr,
   };
 };
 
