@@ -1,5 +1,6 @@
 const { Sequelize } = require("sequelize");
 const dotenv = require("dotenv");
+const { shouldUseDatabaseSsl } = require("./database-ssl.cjs");
 
 // Cargar variables de entorno en el orden correcto
 // Si estamos en modo test, cargar primero .env.test
@@ -16,16 +17,15 @@ if (!databaseUrl) {
   throw new Error("DATABASE_URL no está definida en las variables de entorno");
 }
 
-// Detectar si la URL es de Railway (requiere SSL)
-const requiresSSL = databaseUrl.includes("railway.app") || databaseUrl.includes("rlwy.net");
+const useDatabaseSsl = shouldUseDatabaseSsl(databaseUrl);
 
 // Configuración de Sequelize
 const sequelize = new Sequelize(databaseUrl, {
   dialect: "postgres",
   logging: false,
   dialectOptions: {
-    ssl: requiresSSL || process.env.NODE_ENV === "production" 
-      ? { require: true, rejectUnauthorized: false } 
+    ssl: useDatabaseSsl
+      ? { require: true, rejectUnauthorized: false }
       : false,
   },
   pool: {

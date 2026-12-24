@@ -1,5 +1,6 @@
 import { Sequelize } from "sequelize";
 import * as dotenv from "dotenv";
+import { shouldUseDatabaseSsl } from "./database-ssl.js";
 
 // Cargar variables de entorno según el entorno
 if (process.env.NODE_ENV === "test") {
@@ -18,18 +19,17 @@ if (!process.env.DATABASE_URL && process.env.NODE_ENV !== "test") {
   // Logger desactivado
 }
 
-// Detectar si es Railway (requiere SSL)
-const isRailway = databaseUrl.includes("railway.app") || databaseUrl.includes("rlwy.net");
+const useDatabaseSsl = shouldUseDatabaseSsl(databaseUrl);
 
 const sequelize = new Sequelize(databaseUrl, {
   dialect: "postgres",
   logging: false,
   dialectOptions: {
-    ssl: isRailway || process.env.NODE_ENV === "production" 
-      ? { 
-          require: true, 
-          rejectUnauthorized: false 
-        } 
+    ssl: useDatabaseSsl
+      ? {
+          require: true,
+          rejectUnauthorized: false,
+        }
       : false,
     // Mantener conexiones vivas para evitar ECONNRESET
     keepAlive: true,

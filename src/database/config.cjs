@@ -9,12 +9,16 @@ if (!process.env.DATABASE_URL) {
   throw new Error('DATABASE_URL no está definida en las variables de entorno');
 }
 
-// Railway requiere SSL incluso en desarrollo, así que lo habilitamos siempre
+const { shouldUseDatabaseSsl } = require('./database-ssl.cjs');
+const useDatabaseSsl = shouldUseDatabaseSsl(process.env.DATABASE_URL);
+
 const dialectOptions = {
-  ssl: {
-    require: true,
-    rejectUnauthorized: false,
-  },
+  ssl: useDatabaseSsl
+    ? {
+        require: true,
+        rejectUnauthorized: false,
+      }
+    : false,
   // Mantener conexiones vivas para evitar ECONNRESET
   keepAlive: true,
   keepAliveInitialDelayMillis: 10000, // 10 segundos
@@ -37,9 +41,6 @@ module.exports = {
     logging: false,
     dialectOptions,
     pool: poolConfig,
-    dialectOptions: {
-      ssl: false,
-    },
   },
   test: {
     url: process.env.DATABASE_URL,

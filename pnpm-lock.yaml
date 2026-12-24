@@ -77,6 +77,9 @@ importers:
       sequelize:
         specifier: ^6.37.7
         version: 6.37.7(pg-hstore@2.3.4)(pg@8.18.0)
+      sequelize-cli:
+        specifier: ^6.6.3
+        version: 6.6.5
       stripe:
         specifier: ^20.1.0
         version: 20.3.1(@types/node@25.2.3)
@@ -141,9 +144,6 @@ importers:
       prettier:
         specifier: ^3.9.6
         version: 3.9.6
-      sequelize-cli:
-        specifier: ^6.6.3
-        version: 6.6.5
       supertest:
         specifier: ^7.1.4
         version: 7.2.2
