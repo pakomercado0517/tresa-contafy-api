@@ -23,6 +23,10 @@ import type {
 } from '../types/payment.types.js';
 import { invalidateProfileCache } from './cache.service.js';
 import { AppError } from '../utils/AppError.js';
+import {
+  getMexicoCityMonthRange,
+  getMexicoCityYearRange,
+} from '../utils/mexico-city-date.util.js';
 
 interface ConciliationMatch {
   conciliado: boolean;
@@ -553,15 +557,9 @@ const getDateRangeFromMesAño = (mes?: number, año?: number): { start: Date; en
     return null;
   }
   if (mes === undefined) {
-    return {
-      start: new Date(año, 0, 1, 0, 0, 0),
-      end: new Date(año + 1, 0, 1, 0, 0, 0),
-    };
+    return getMexicoCityYearRange(año);
   }
-  return {
-    start: new Date(año, mes - 1, 1, 0, 0, 0),
-    end: new Date(año, mes, 1, 0, 0, 0),
-  };
+  return getMexicoCityMonthRange(mes, año);
 };
 
 const toIsoString = (value: Date | string): string => {

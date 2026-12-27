@@ -5,8 +5,8 @@ import Profile from "./Profile.model.js";
 interface PeriodAttributes {
   id: string;
   profile_id: string;
-  start_date: Date;
-  end_date: Date;
+  start_date: Date | string;
+  end_date: Date | string;
   name: string | null;
   created_at: Date;
   updated_at: Date;
@@ -23,8 +23,8 @@ class Period
 {
   declare id: string;
   declare profile_id: string;
-  declare start_date: Date;
-  declare end_date: Date;
+  declare start_date: Date | string;
+  declare end_date: Date | string;
   declare name: string | null;
   declare created_at: Date;
   declare updated_at: Date;

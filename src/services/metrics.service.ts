@@ -34,6 +34,13 @@ import {
   type EstadoPagoDetalle,
 } from './payment-status.service.js';
 import { AppError } from '../utils/AppError.js';
+import {
+  dateOnlyToMexicoCityStart,
+  getMexicoCityMonthDateOnlyRange,
+  getMexicoCityMonthRange,
+  getMexicoCityRangeFromDateOnlyPeriod,
+  getMexicoCityYearRange,
+} from '../utils/mexico-city-date.util.js';
 
 /**
  * Métricas del período. Los importes (totalFacturado, totalPagado, totalCompras, etc.)
@@ -405,16 +412,10 @@ const getDateRange = (mes?: number, año?: number): { start: Date; end: Date } |
   }
 
   if (mes === undefined) {
-    return {
-      start: new Date(año, 0, 1, 0, 0, 0),
-      end: new Date(año + 1, 0, 1, 0, 0, 0),
-    };
+    return getMexicoCityYearRange(año);
   }
 
-  return {
-    start: new Date(año, mes - 1, 1, 0, 0, 0),
-    end: new Date(año, mes, 1, 0, 0, 0),
-  };
+  return getMexicoCityMonthRange(mes, año);
 };
 
 /**
@@ -431,10 +432,7 @@ const getDateRangeFromPeriod = async (
   if (!period) {
     return null;
   }
-  const start = new Date(period.start_date);
-  const end = new Date(period.end_date);
-  end.setDate(end.getDate() + 1);
-  return { start, end };
+  return getMexicoCityRangeFromDateOnlyPeriod(period.start_date, period.end_date);
 };
 
 /**
@@ -502,9 +500,7 @@ const getNominaMetricsForRange = async (
  * Rango de fechas para un mes/año (primer día del mes inclusive, primer día del siguiente exclusive).
  */
 const getDateRangeFromMonthYear = (mes: number, año: number): { start: Date; end: Date } => {
-  const start = new Date(año, mes - 1, 1, 0, 0, 0);
-  const end = new Date(año, mes, 1, 0, 0, 0);
-  return { start, end };
+  return getMexicoCityMonthRange(mes, año);
 };
 
 /**
@@ -516,10 +512,7 @@ export const findOrCreatePeriodForMonth = async (
   mes: number,
   año: number
 ): Promise<Period> => {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const lastDay = new Date(año, mes, 0).getDate();
-  const startDate = new Date(año, mes - 1, 1, 0, 0, 0);
-  const endDate = new Date(año, mes - 1, lastDay, 23, 59, 59);
+  const { startDate, endDate } = getMexicoCityMonthDateOnlyRange(mes, año);
 
   let period = await Period.findOne({
     where: {
@@ -1197,8 +1190,8 @@ export const getMetricsForPeriod = async (
     ...result,
     period: {
       id: period.id,
-      start: period.start_date,
-      end: period.end_date,
+      start: dateOnlyToMexicoCityStart(period.start_date),
+      end: dateOnlyToMexicoCityStart(period.end_date),
     },
   };
 
@@ -1273,8 +1266,8 @@ export const getMetrics = async (
   const response: PeriodMetricsResponse = {
     period: {
       id: period.id,
-      start: period.start_date,
-      end: period.end_date,
+      start: dateOnlyToMexicoCityStart(period.start_date),
+      end: dateOnlyToMexicoCityStart(period.end_date),
     },
     flujo: {
       ingresos_cobrados: ingresosCobrados,
