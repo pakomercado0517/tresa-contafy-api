@@ -29,6 +29,14 @@ describe('mexico-city-date', () => {
     expect(gastoDiciembre < range.end).toBe(false);
   });
 
+  it('no incluye en diciembre un CFDI del 30 de noviembre a las 23:23 hora México', () => {
+    const range = getMexicoCityMonthRange(12, 2026);
+    const gastoNoche = new Date('2026-12-01T05:23:54.000Z');
+
+    expect(range.start.toISOString()).toBe('2026-12-01T06:00:00.000Z');
+    expect(gastoNoche >= range.start && gastoNoche < range.end).toBe(false);
+  });
+
   it('arma el año fiscal de México', () => {
     const range = getMexicoCityYearRange(2026);
 

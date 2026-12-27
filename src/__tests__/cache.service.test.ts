@@ -180,9 +180,9 @@ describe('cache.service', () => {
   });
 
   it('genera claves estables', () => {
-    expect(metricsMonthKey('p1', 2026, 7, '612')).toBe('contafy:metrics:p1:2026:7:612');
-    expect(metricsMonthKey('p1', 2026, 7)).toBe('contafy:metrics:p1:2026:7:all');
-    expect(taxMonthKey('p1', 2026, 7)).toBe('contafy:tax:p1:2026:7:all');
+    expect(metricsMonthKey('p1', 2026, 7, '612')).toBe('contafy:metrics:mx1:p1:2026:7:612');
+    expect(metricsMonthKey('p1', 2026, 7)).toBe('contafy:metrics:mx1:p1:2026:7:all');
+    expect(taxMonthKey('p1', 2026, 7)).toBe('contafy:tax:mx1:p1:2026:7:all');
     expect(publicReportKey('tok', 2026, 7)).toBe('contafy:public:tok:2026:7');
   });
 });
