@@ -5,6 +5,8 @@ import type { CacheDomain, CacheLogContext, CacheSetOptions } from '../types/cac
 
 const PREFIX = 'contafy';
 const DEFAULT_TTL_SECONDS = 300;
+/** Cambia cuando el cálculo de métricas/impuestos deja de ser comparable con la caché anterior. */
+const METRICS_CACHE_VERSION = 'mx1';
 
 function logCache(context: {
   event: CacheLogContext['event'];
@@ -102,7 +104,7 @@ export function metricsMonthKey(
   regimenFiscal?: string
 ): string {
   const regimen = regimenFiscal ?? 'all';
-  return `${PREFIX}:metrics:${profileId}:${año}:${mes}:${regimen}`;
+  return `${PREFIX}:metrics:${METRICS_CACHE_VERSION}:${profileId}:${año}:${mes}:${regimen}`;
 }
 
 export function metricsPeriodKey(
@@ -111,7 +113,7 @@ export function metricsPeriodKey(
   regimenFiscal?: string
 ): string {
   const regimen = regimenFiscal ?? 'all';
-  return `${PREFIX}:metrics:period:${profileId}:${periodId}:${regimen}`;
+  return `${PREFIX}:metrics:${METRICS_CACHE_VERSION}:period:${profileId}:${periodId}:${regimen}`;
 }
 
 export function metricsDateRangeKey(
@@ -121,7 +123,7 @@ export function metricsDateRangeKey(
   regimenFiscal?: string
 ): string {
   const regimen = regimenFiscal ?? 'all';
-  return `${PREFIX}:metrics:range:${profileId}:${startIso}:${endIso}:${regimen}`;
+  return `${PREFIX}:metrics:${METRICS_CACHE_VERSION}:range:${profileId}:${startIso}:${endIso}:${regimen}`;
 }
 
 export function taxMonthKey(
@@ -131,7 +133,7 @@ export function taxMonthKey(
   regimenFiscal?: string
 ): string {
   const regimen = regimenFiscal ?? 'all';
-  return `${PREFIX}:tax:${profileId}:${año}:${mes}:${regimen}`;
+  return `${PREFIX}:tax:${METRICS_CACHE_VERSION}:${profileId}:${año}:${mes}:${regimen}`;
 }
 
 export function taxPeriodKey(
@@ -140,7 +142,7 @@ export function taxPeriodKey(
   regimenFiscal?: string
 ): string {
   const regimen = regimenFiscal ?? 'all';
-  return `${PREFIX}:tax:period:${profileId}:${periodId}:${regimen}`;
+  return `${PREFIX}:tax:${METRICS_CACHE_VERSION}:period:${profileId}:${periodId}:${regimen}`;
 }
 
 export function publicReportKey(token: string, año: number, mes: number): string {
