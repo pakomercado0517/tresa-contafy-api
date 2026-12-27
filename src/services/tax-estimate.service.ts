@@ -30,6 +30,11 @@ import type {
   TipoPersonaFiscal,
 } from '../types/tax-estimate.types.js';
 import { getMetricsByDateRange, getMetricsForPeriod } from './metrics.service.js';
+import {
+  getMexicoCityMonthRange,
+  getMexicoCityYearToDateRange,
+  parseDateOnlyParts,
+} from '../utils/mexico-city-date.util.js';
 
 export class TaxEstimateServiceError extends Error {
   constructor(message: string, readonly code: string, readonly statusCode: number) {
@@ -39,21 +44,16 @@ export class TaxEstimateServiceError extends Error {
 }
 
 function getMonthDateRange(mes: number, año: number): { start: Date; end: Date } {
-  const start = new Date(año, mes - 1, 1, 0, 0, 0);
-  const end = new Date(año, mes, 1, 0, 0, 0);
-  return { start, end };
+  return getMexicoCityMonthRange(mes, año);
 }
 
 function getYearToDateRange(mes: number, ejercicio: number): { start: Date; end: Date } {
-  const start = new Date(ejercicio, 0, 1, 0, 0, 0);
-  const end = new Date(ejercicio, mes, 1, 0, 0, 0);
-  return { start, end };
+  return getMexicoCityYearToDateRange(mes, ejercicio);
 }
 
-function mesFromPeriodStart(startDate: Date): { mes: number; ejercicio: number } {
-  const mes = startDate.getMonth() + 1;
-  const ejercicio = startDate.getFullYear();
-  return { mes, ejercicio };
+function mesFromPeriodStart(startDate: Date | string): { mes: number; ejercicio: number } {
+  const parts = parseDateOnlyParts(startDate);
+  return { mes: parts.mes, ejercicio: parts.año };
 }
 
 function needsYtdMetrics(regimen: string, tipoPersona: TipoPersonaFiscal): boolean {

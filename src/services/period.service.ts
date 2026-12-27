@@ -1,11 +1,8 @@
 import Period from '../database/models/Period.model.js';
+import { getMexicoCityMonthDateOnlyRange } from '../utils/mexico-city-date.util.js';
 
 const getPeriodDates = (mes: number, año: number) => {
-  const lastDay = new Date(año, mes, 0).getDate();
-  const startDate = new Date(año, mes - 1, 1, 0, 0, 0);
-  const endDate = new Date(año, mes - 1, lastDay, 23, 59, 59);
-
-  return { startDate, endDate };
+  return getMexicoCityMonthDateOnlyRange(mes, año);
 };
 
 export const findPeriodForMont = async (
