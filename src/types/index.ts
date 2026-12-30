@@ -77,7 +77,9 @@ export type {
   NominaMetrics,
   PeriodMetricsResponse,
   MetricsByMonthItem,
+  MetricsRangeBounds,
   MetricsRangeResponse,
+  MetricsRangeTotalsResponse,
 } from './metrics.types.js';
 export type { PluginListItem, PluginsResponse } from './plugin.types.js';
 export type {

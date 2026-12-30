@@ -13,6 +13,7 @@ import {
   Payroll,
 } from "../database/models/index";
 import * as metricsService from "../services/metrics.service";
+import { getMexicoCityMonthRange } from "../utils/mexico-city-date.util";
 
 describe("MetricsService", () => {
   let userId: string;
@@ -747,6 +748,142 @@ describe("MetricsService", () => {
         expect(item).toHaveProperty("devengado");
         expect(item).toHaveProperty("period");
       }
+    });
+  });
+
+  describe("getMetricsTotalsForMonthYearRange", () => {
+    beforeEach(cleanMetricsData);
+
+    it("consolida el rango completo y coincide con getMetricsByDateRange", async () => {
+      await Invoice.create({
+        profile_id: profileId,
+        uuid: `PUE-RANGE-${Date.now()}-1`,
+        fecha: new Date("2026-01-10T18:00:00.000Z"),
+        mes: 1,
+        año: 2026,
+        total: 1160,
+        subtotal: 1000,
+        iva: 160,
+        iva_amount: 160,
+        tipo: "PUE",
+        rfc_emisor: "MET123456ABC",
+        nombre_emisor: "Empresa",
+        rfc_receptor: "CLI",
+        nombre_receptor: "Cliente",
+        pagos: [],
+        validacion: {},
+      });
+      await Invoice.create({
+        profile_id: profileId,
+        uuid: `PUE-RANGE-${Date.now()}-2`,
+        fecha: new Date("2026-03-15T18:00:00.000Z"),
+        mes: 3,
+        año: 2026,
+        total: 2320,
+        subtotal: 2000,
+        iva: 320,
+        iva_amount: 320,
+        tipo: "PUE",
+        rfc_emisor: "MET123456ABC",
+        nombre_emisor: "Empresa",
+        rfc_receptor: "CLI",
+        nombre_receptor: "Cliente",
+        pagos: [],
+        validacion: {},
+      });
+      await AccruedExpense.create({
+        profile_id: profileId,
+        uuid: `EXP-RANGE-${Date.now()}`,
+        fecha: new Date("2026-02-12T18:00:00.000Z"),
+        mes: 2,
+        año: 2026,
+        total: 580,
+        subtotal: 500,
+        iva: 16,
+        iva_amount: 80,
+        tipo: "PUE",
+        tipo_origen: "XML",
+        is_paid: true,
+        concepto: "Gasto XML PUE",
+        rfc_emisor: "PROV123456ABC",
+        nombre_emisor: "Proveedor",
+        rfc_receptor: "MET123456ABC",
+        nombre_receptor: "Empresa",
+        pagos: [],
+        validacion: {},
+      });
+
+      const start = getMexicoCityMonthRange(1, 2026).start;
+      const end = getMexicoCityMonthRange(3, 2026).end;
+      const byDateRange = await metricsService.getMetricsByDateRange(profileId, start, end);
+      const totals = await metricsService.getMetricsTotalsForMonthYearRange(
+        userId,
+        1,
+        2026,
+        3,
+        2026,
+        profileId
+      );
+
+      expect(totals).not.toBeNull();
+      expect(totals!.range).toEqual({
+        mes_desde: 1,
+        año_desde: 2026,
+        mes_hasta: 3,
+        año_hasta: 2026,
+      });
+      expect(totals!.period.id).toBe("range");
+      expect(totals!.flujo).toEqual(byDateRange.flujo);
+      expect(totals!.devengado).toEqual(byDateRange.devengado);
+      expect(totals!.devengado.ingresos_devengados).toBe(3000);
+      expect(totals!.devengado.egresos_devengados).toBe(500);
+      expect(totals!.flujo.ingresos_cobrados).toBe(3000);
+      expect(totals!.flujo.egresos_pagados).toBe(500);
+    });
+
+    it("un rango de un mes coincide con getMetricsForMonthYear", async () => {
+      await Invoice.create({
+        profile_id: profileId,
+        uuid: `PUE-MONTH-${Date.now()}`,
+        fecha: new Date("2026-04-08T18:00:00.000Z"),
+        mes: 4,
+        año: 2026,
+        total: 1160,
+        subtotal: 1000,
+        iva: 160,
+        iva_amount: 160,
+        tipo: "PUE",
+        rfc_emisor: "MET123456ABC",
+        nombre_emisor: "Empresa",
+        rfc_receptor: "CLI",
+        nombre_receptor: "Cliente",
+        pagos: [],
+        validacion: {},
+      });
+
+      const monthly = await metricsService.getMetricsForMonthYear(userId, 4, 2026, profileId);
+      const totals = await metricsService.getMetricsTotalsForMonthYearRange(
+        userId,
+        4,
+        2026,
+        4,
+        2026,
+        profileId
+      );
+
+      expect(monthly).not.toBeNull();
+      expect(totals).not.toBeNull();
+      expect(totals!.flujo).toEqual(monthly!.flujo);
+      expect(totals!.devengado).toEqual(monthly!.devengado);
+    });
+
+    it("rechaza un rango mayor a 24 meses", async () => {
+      await expect(
+        metricsService.getMetricsTotalsForMonthYearRange(userId, 1, 2020, 12, 2022, profileId)
+      ).rejects.toMatchObject({
+        message: "El rango no puede exceder 24 meses",
+        status: 400,
+      });
     });
   });
 });

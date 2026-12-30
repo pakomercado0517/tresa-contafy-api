@@ -1,11 +1,15 @@
 import { Router, type IRouter } from "express";
 import { param, query } from "express-validator";
 import { authenticateToken } from "../middlewares/auth.middleware.js";
-import { metricsQueryValidation } from "../middlewares/metrics-query.validation.js";
+import {
+  metricsQueryValidation,
+  metricsRangeTotalsQueryValidation,
+} from "../middlewares/metrics-query.validation.js";
 import { validateRequest } from "../middlewares/validate.middleware.js";
 import {
   getMetricsByMonthYear,
   getMetricsByPeriodId,
+  getMetricsRangeTotals,
 } from "../controllers/metrics.controller.js";
 
 const router: IRouter = Router();
@@ -26,6 +30,7 @@ const periodIdParam = [
 ];
 
 router.get("/", metricsQueryValidation, validateRequest, getMetricsByMonthYear);
+router.get("/totals", metricsRangeTotalsQueryValidation, validateRequest, getMetricsRangeTotals);
 router.get("/:period_id", periodIdParam, validateRequest, getMetricsByPeriodId);
 
 export default router;

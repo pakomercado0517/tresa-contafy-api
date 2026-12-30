@@ -15,6 +15,7 @@ import type {
   PendientesImpuestosDesglose,
   MetricsByMonthItem,
   MetricsRangeResponse,
+  MetricsRangeTotalsResponse,
   PeriodMetrics,
   PaymentContext,
   MetricsFilters,
@@ -1436,20 +1437,7 @@ export const getMetricsForMonthYear = async (
     }
   }
 
-  let profileIds: string[];
-  if (profileId) {
-    profileIds = [profileId];
-  } else {
-    const profiles = await Profile.findAll({
-      where: { user_id: userId },
-      attributes: ['id', 'regimenes_fiscales'],
-    });
-    profileIds = regimenFiscal
-      ? profiles
-          .filter((p) => (p.regimenes_fiscales ?? []).includes(regimenFiscal))
-          .map((p) => p.id)
-      : profiles.map((p) => p.id);
-  }
+  const profileIds = await resolveMetricsProfileIds(userId, profileId, regimenFiscal);
   if (profileIds.length === 0) return null;
 
   const { start, end } = getDateRangeFromMonthYear(mes, año);
@@ -1483,8 +1471,38 @@ export const getMetricsForMonthYear = async (
     return response;
   }
 
+  return aggregatePeriodMetrics(results, start, end, 'aggregated');
+};
+
+const resolveMetricsProfileIds = async (
+  userId: string,
+  profileId?: string,
+  regimenFiscal?: string
+): Promise<string[]> => {
+  if (profileId) {
+    return [profileId];
+  }
+
+  const profiles = await Profile.findAll({
+    where: { user_id: userId },
+    attributes: ['id', 'regimenes_fiscales'],
+  });
+
+  return regimenFiscal
+    ? profiles
+        .filter((p) => (p.regimenes_fiscales ?? []).includes(regimenFiscal))
+        .map((p) => p.id)
+    : profiles.map((p) => p.id);
+};
+
+const aggregatePeriodMetrics = (
+  results: PeriodMetricsResponse[],
+  start: Date,
+  end: Date,
+  periodId: string
+): PeriodMetricsResponse => {
   const aggregated: PeriodMetricsResponse = {
-    period: { id: 'aggregated', start, end },
+    period: { id: periodId, start, end },
     flujo: {
       ingresos_cobrados: 0,
       egresos_pagados: 0,
@@ -1618,6 +1636,64 @@ export const getMetricsForMonthYearRange = async (
       año_hasta: añoHasta,
     },
     items,
+  };
+};
+
+/**
+ * Totales consolidados de un rango de meses (inclusive, máx. 24).
+ * Calcula el intervalo completo con getMetricsByDateRange; no suma métricas mensuales.
+ */
+export const getMetricsTotalsForMonthYearRange = async (
+  userId: string,
+  mesDesde: number,
+  añoDesde: number,
+  mesHasta: number,
+  añoHasta: number,
+  profileId?: string,
+  regimenFiscal?: string
+): Promise<MetricsRangeTotalsResponse | null> => {
+  const months = enumerateMonthYears(mesDesde, añoDesde, mesHasta, añoHasta);
+  if (months.length === 0) {
+    return null;
+  }
+  if (months.length > MAX_METRICS_RANGE_MONTHS) {
+    throw new AppError(`El rango no puede exceder ${MAX_METRICS_RANGE_MONTHS} meses`, 400);
+  }
+
+  const profileIds = await resolveMetricsProfileIds(userId, profileId, regimenFiscal);
+  if (profileIds.length === 0) return null;
+
+  const start = getMexicoCityMonthRange(mesDesde, añoDesde).start;
+  const end = getMexicoCityMonthRange(mesHasta, añoHasta).end;
+  const range = {
+    mes_desde: mesDesde,
+    año_desde: añoDesde,
+    mes_hasta: mesHasta,
+    año_hasta: añoHasta,
+  };
+
+  const results = await Promise.all(
+    profileIds.map((pid) => getMetricsByDateRange(pid, start, end, regimenFiscal))
+  );
+
+  if (results.length === 1) {
+    const single = results[0];
+    if (!single) return null;
+    return {
+      range,
+      period: { id: 'range', start, end },
+      flujo: single.flujo,
+      devengado: single.devengado,
+      impuestos: single.impuestos,
+      pendientes: single.pendientes,
+      nomina: single.nomina,
+    };
+  }
+
+  const aggregated = aggregatePeriodMetrics(results, start, end, 'range');
+  return {
+    range,
+    ...aggregated,
   };
 };
 

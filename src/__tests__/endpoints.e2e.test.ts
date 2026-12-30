@@ -501,6 +501,62 @@ describe("E2E Endpoints", () => {
     });
   });
 
+  describe("métricas consolidadas por rango de meses", () => {
+    it("GET /api/metrics/totals devuelve flujo y devengado del rango", async () => {
+      const res = await request(app)
+        .get(
+          `/api/metrics/totals?mes_desde=1&año_desde=2026&mes_hasta=3&año_hasta=2026&profile_id=${userAProfileId}`
+        )
+        .set("Authorization", `Bearer ${userAToken}`);
+
+      expectSuccess(res, 200);
+      expect(res.body.range).toMatchObject({
+        mes_desde: 1,
+        año_desde: 2026,
+        mes_hasta: 3,
+        año_hasta: 2026,
+      });
+      expect(res.body.period.id).toBe("range");
+      expect(res.body).toHaveProperty("flujo");
+      expect(res.body).toHaveProperty("devengado");
+      expect(res.body.flujo).toHaveProperty("ingresos_cobrados");
+      expect(res.body.flujo).toHaveProperty("egresos_pagados");
+      expect(res.body.devengado).toHaveProperty("ingresos_devengados");
+      expect(res.body.devengado).toHaveProperty("egresos_devengados");
+      expect(res.body).not.toHaveProperty("items");
+    });
+
+    it("rechaza rango invertido", async () => {
+      const res = await request(app)
+        .get(
+          `/api/metrics/totals?mes_desde=6&año_desde=2026&mes_hasta=1&año_hasta=2026&profile_id=${userAProfileId}`
+        )
+        .set("Authorization", `Bearer ${userAToken}`);
+
+      expect(res.status).toBe(400);
+    });
+
+    it("rechaza rango mayor a 24 meses", async () => {
+      const res = await request(app)
+        .get(
+          `/api/metrics/totals?mes_desde=1&año_desde=2020&mes_hasta=12&año_hasta=2022&profile_id=${userAProfileId}`
+        )
+        .set("Authorization", `Bearer ${userAToken}`);
+
+      expect(res.status).toBe(400);
+    });
+
+    it("rechaza perfil de otro usuario", async () => {
+      const res = await request(app)
+        .get(
+          `/api/metrics/totals?mes_desde=1&año_desde=2026&mes_hasta=3&año_hasta=2026&profile_id=${userBProfileId}`
+        )
+        .set("Authorization", `Bearer ${userAToken}`);
+
+      expect(res.status).toBe(404);
+    });
+  });
+
   describe("E2E: usuario upgrade → plugin se habilita → puede usar nómina", () => {
     it("al asignar suscripción con plugin payroll al usuario, puede subir nómina", async () => {
       const userC = await createTestUser("userc-upgrade@example.com");

@@ -67,14 +67,20 @@ export interface MetricsByMonthItem extends PeriodMetricsResponse {
   año: number;
 }
 
+export interface MetricsRangeBounds {
+  mes_desde: number;
+  año_desde: number;
+  mes_hasta: number;
+  año_hasta: number;
+}
+
 export interface MetricsRangeResponse {
-  range: {
-    mes_desde: number;
-    año_desde: number;
-    mes_hasta: number;
-    año_hasta: number;
-  };
+  range: MetricsRangeBounds;
   items: MetricsByMonthItem[];
+}
+
+export interface MetricsRangeTotalsResponse extends PeriodMetricsResponse {
+  range: MetricsRangeBounds;
 }
 
 export interface PeriodMetrics {
