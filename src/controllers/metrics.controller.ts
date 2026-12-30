@@ -3,6 +3,7 @@ import type { AuthRequest } from '../middlewares/auth.middleware.js';
 import {
   getMetricsForMonthYear,
   getMetricsForMonthYearRange,
+  getMetricsTotalsForMonthYearRange,
 } from '../services/metrics.service.js';
 import {
   getMetricsByPeriodIdService,
@@ -69,6 +70,47 @@ export async function getMetricsByMonthYear(
       userId,
       mesNum,
       añoNum,
+      profileId ?? undefined,
+      regimenFiscal ?? undefined
+    );
+
+    if (!result) throw new AppError('No se pudieron calcular las métricas', 404);
+
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * GET /api/metrics/totals?mes_desde=&año_desde=&mes_hasta=&año_hasta=&profile_id=
+ * Retorna métricas consolidadas del rango de meses (máx. 24).
+ */
+export async function getMetricsRangeTotals(
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const userId = req.userId;
+    if (!userId) throw new AppError('Usuario no autenticado', 401);
+
+    const profileId = optionalString(req.query.profile_id);
+    const regimenFiscal = optionalString(req.query.regimen_fiscal);
+
+    await validateProfileAndRegimenService(userId, profileId, regimenFiscal);
+
+    const mesDesde = requiredQueryInt(req.query.mes_desde);
+    const añoDesde = requiredQueryInt(req.query.año_desde);
+    const mesHasta = requiredQueryInt(req.query.mes_hasta);
+    const añoHasta = requiredQueryInt(req.query.año_hasta);
+
+    const result = await getMetricsTotalsForMonthYearRange(
+      userId,
+      mesDesde,
+      añoDesde,
+      mesHasta,
+      añoHasta,
       profileId ?? undefined,
       regimenFiscal ?? undefined
     );
